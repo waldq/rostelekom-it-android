@@ -1,10 +1,15 @@
 package dev.waldq.rostelekom.ui.home
 
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,14 +32,18 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,8 +76,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.waldq.rostelekom.R
 import dev.waldq.rostelekom.di.AppContainer
 import dev.waldq.rostelekom.models.AccountStatus
+import dev.waldq.rostelekom.notifications.Reminder
+import dev.waldq.rostelekom.notifications.ScheduleResult
+import dev.waldq.rostelekom.notifications.deleteReminder
+import dev.waldq.rostelekom.notifications.getReminders
 import dev.waldq.rostelekom.ui.components.AmountVisualTransformation
-import dev.waldq.rostelekom.ui.components.futureSelectableDates
+import dev.waldq.rostelekom.ui.components.createReminder
 import dev.waldq.rostelekom.ui.theme.BalanceGradient
 import dev.waldq.rostelekom.ui.theme.Green
 import dev.waldq.rostelekom.ui.theme.RostelekomitandroidTheme
@@ -79,18 +92,21 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
 fun HomeRoute(onSessionExpired: () -> Unit) {
+    val context = LocalContext.current
+
     val viewModel: HomeViewModel = viewModel{ HomeViewModel(
         userRepository = AppContainer.userRepository,
         billingRepository = AppContainer.billingRepository,
+        appContext = context.applicationContext,
     ) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val context = LocalContext.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
 
     when (val state = uiState) {
@@ -106,13 +122,16 @@ fun HomeRoute(onSessionExpired: () -> Unit) {
                 try {
                     context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
                 } catch (e: ActivityNotFoundException) {
-                    Log.e("Home", "не могу открыть $url")
+                    Log.e("Home", "не могу открыть $url", e)
                 }
             } },
             onChangeShowDatePicker = viewModel::changeShowDatePicker,
             onChangeShowTimePicker = viewModel::changeShowTimePicker,
             onChangeDate = viewModel::changeDate,
             onChangeTime = viewModel::changeTime,
+            onClearReminderSelection = viewModel::clearReminderSelection,
+            onUpdateReminders = viewModel::updateReminders,
+            onReminderTextChange = viewModel::reminderTextChange
 
         )
         is HomeUiState.NoAccounts -> CreateAccount(state, viewModel::createAccount)
@@ -135,23 +154,109 @@ fun HomeScreen(
     onChangeShowTimePicker: () -> Unit,
     onChangeDate: (LocalDate) -> Unit,
     onChangeTime: (LocalTime) -> Unit,
+    onClearReminderSelection: () -> Unit,
+    onUpdateReminders: () -> Unit,
+    onReminderTextChange: (String) -> Unit,
     ) {
+    val context = LocalContext.current
+    
     Scaffold { innerPadding ->
         if (content.showDialog){
             AlertDialog(
                 onDismissRequest = onChangeShowDialog, // Клик вне области или назад
                 title = { Text("Создать уведомление") },
                 text = {
-                    DateTimePickerField(
-                        content,
-                        onChangeShowDatePicker,
-                        onChangeShowTimePicker,
-                        onChangeDate,
-                        onChangeTime,
-                        )
+                    ReminderManagementScreen(
+                        content = content,
+                        onChangeShowDatePicker = onChangeShowDatePicker,
+                        onChangeShowTimePicker = onChangeShowTimePicker,
+                        onChangeDate = onChangeDate,
+                        onChangeTime = onChangeTime,
+                        onUpdateReminders = onUpdateReminders,
+                        onReminderTextChange = onReminderTextChange,
+                    )
                 },
                 confirmButton = {
-                    TextButton(onClick = onChangeShowDialog) { Text("Подтвердить") }
+                    TextButton(
+                        onClick = {
+                            val date = content.notificationDate
+                            val time = content.notificationTime
+                            val text = content.reminderText
+
+                            if (date == null || time == null) {
+                                Toast.makeText(
+                                    context,
+                                    "Выберите дату и время",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                // Проверяем разрешение на точные будильники
+                                val alarmManager = context.getSystemService(
+                                    Context.ALARM_SERVICE
+                                ) as AlarmManager
+
+                                if (
+                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                                    !alarmManager.canScheduleExactAlarms()
+                                ) {
+                                    val intent = Intent(
+                                        Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM
+                                    ).apply {
+                                        data = "package:${context.packageName}".toUri()
+                                    }
+
+                                    context.startActivity(intent)
+                                }
+
+                                when (createReminder(context, date, time, text)) {
+
+                                    ScheduleResult.SUCCESS -> {
+                                        Toast.makeText(
+                                            context,
+                                            "Напоминание создано!",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+
+                                        onUpdateReminders()
+                                        onClearReminderSelection()
+                                        onReminderTextChange("")
+                                    }
+
+                                    ScheduleResult.LIMIT_REACHED -> {
+                                        Toast.makeText(
+                                            context,
+                                            "Максимум 3 напоминания!",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+
+                                    ScheduleResult.INVALID_DATE -> {
+                                        Toast.makeText(
+                                            context,
+                                            "Выбранное время уже прошло",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+
+                                    ScheduleResult.EXACT_ALARM_PERMISSION_REQUIRED -> {
+                                        Toast.makeText(
+                                            context,
+                                            "Нет разрешения на точные будильники",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            }
+                        }
+                    ) {
+                        Text(
+                            if (getReminders(context).size < 3) {
+                                "Создать напоминание"
+                            } else {
+                                "Лимит напоминаний достигнут"
+                            }
+                        )
+                    }
                 },
                 dismissButton = {
                     TextButton(onClick = onChangeShowDialog) { Text("Отмена") }
@@ -266,7 +371,9 @@ fun HomeScreen(
             item { TransactionsCard(content.transactions) }
         }
 
-        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+        Box(modifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding)) {
             Image(
                 painter = painterResource(R.drawable.notification),
                 contentDescription = "Фото календаря",
@@ -274,7 +381,7 @@ fun HomeScreen(
                     .align(Alignment.TopEnd)   // ← правый верхний угол
                     .size(48.dp)
                     .padding(top = 8.dp, end = 8.dp)
-                    .clickable{onChangeShowDialog()},
+                    .clickable { onChangeShowDialog() },
                 contentScale = ContentScale.Crop
             )
         }
@@ -426,11 +533,25 @@ fun DateTimePickerField(
     onChangeTime: (LocalTime) -> Unit,
 
 ){
-    val context = LocalContext.current
+    val futureSelectableDates = object : SelectableDates {
+
+        override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+            val selectedDate = Instant.ofEpochMilli(utcTimeMillis)
+                .atZone(ZoneOffset.UTC)
+                .toLocalDate()
+
+            return !selectedDate.isBefore(LocalDate.now())
+        }
+
+        override fun isSelectableYear(year: Int): Boolean {
+            return year >= LocalDate.now().year
+        }
+    }
     var showDatePicker: Boolean = content.showDatePicker
     var showTimePicker: Boolean = content.showTimePicker
     val date: LocalDate? = content.notificationDate
     val time: LocalTime? = content.notificationTime
+
     val dateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
     val resultText = if (date != null && time != null) {
         LocalDateTime.of(date, time).format(dateTimeFormatter)
@@ -444,7 +565,7 @@ fun DateTimePickerField(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Выбрано: ${resultText}",
+            text = "Выбрано: $resultText",
             style = MaterialTheme.typography.bodyLarge
         )
 
@@ -466,6 +587,9 @@ fun DateTimePickerField(
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = date?.atStartOfDay(ZoneOffset.UTC)
+                ?.toInstant()
+                ?.toEpochMilli(),
             selectableDates = futureSelectableDates
         )
 
@@ -480,7 +604,6 @@ fun DateTimePickerField(
                                 .atZone(ZoneId.of("UTC"))
                                 .toLocalDate())
                         }
-                        onChangeShowDatePicker()
                     }
                 ) {
                     Text("OK")
@@ -496,9 +619,16 @@ fun DateTimePickerField(
         }
     }
 
-    if (content.showTimePicker) {
-        val timePickerState = rememberTimePickerState(is24Hour = true)
-        var errorText by remember { mutableStateOf<String?>(null) }
+    if (showTimePicker) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = time?.hour ?: 18,
+            initialMinute = time?.minute ?: 0,
+            is24Hour = true
+        )
+
+        var errorText by remember {
+            mutableStateOf<String?>(null)
+        }
 
         AlertDialog(
             onDismissRequest = onChangeShowTimePicker,
@@ -509,17 +639,24 @@ fun DateTimePickerField(
                             timePickerState.hour,
                             timePickerState.minute
                         )
-                        onChangeTime(picked)
-                        val isDateToday = date == LocalDate.now()
-                        val isValid = !isDateToday || picked.isAfter(LocalTime.now())
 
-                        if (isValid) {
+                        if (date == null) {
+                            errorText = "Сначала выберите дату"
+                            return@TextButton
+                        }
+
+                        val selectedDateTime = LocalDateTime.of(
+                            date,
+                            picked
+                        )
+
+                        if (selectedDateTime.isAfter(LocalDateTime.now())) {
                             errorText = null
+
+                            // Вызываем только один раз
                             onChangeTime(picked)
-                            onChangeShowTimePicker()
                         } else {
-                            errorText = "Время должно быть позже текущего"
-                            // диалог не закрываем
+                            errorText = "Выберите будущее время"
                         }
                     }
                 ) {
@@ -545,6 +682,257 @@ fun DateTimePickerField(
                         )
                     }
                 }
+            }
+        )
+    }
+}
+
+
+//fun CreateReminderButton(
+//    content: HomeUiState.Content
+//) {
+//    val context = LocalContext.current
+//
+//    val reminderCount = getReminders(context).size
+//
+//    Button(
+//        onClick = {
+//            val date = content.notificationDate
+//            val time = content.notificationTime
+//
+//            if (date == null || time == null) {
+//                Toast.makeText(
+//                    context,
+//                    "Выберите дату и время",
+//                    Toast.LENGTH_SHORT
+//                ).show()
+//
+//                return@Button
+//            }
+//
+//            // Проверяем разрешение на точные будильники
+//            val alarmManager = context.getSystemService(
+//                Context.ALARM_SERVICE
+//            ) as AlarmManager
+//
+//            if (
+//                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+//                !alarmManager.canScheduleExactAlarms()
+//            ) {
+//                val intent = Intent(
+//                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM
+//                ).apply {
+//                    data = "package:${context.packageName}".toUri()
+//                }
+//
+//                context.startActivity(intent)
+//                return@Button
+//            }
+//
+//            when (createReminder(context, date, time)) {
+//
+//                ScheduleResult.SUCCESS -> {
+//                    Toast.makeText(
+//                        context,
+//                        "Напоминание создано!",
+//                        Toast.LENGTH_SHORT
+//                    ).show()
+//                }
+//
+//                ScheduleResult.LIMIT_REACHED -> {
+//                    Toast.makeText(
+//                        context,
+//                        "Максимум 3 напоминания!",
+//                        Toast.LENGTH_SHORT
+//                    ).show()
+//                }
+//
+//                ScheduleResult.INVALID_DATE -> {
+//                    Toast.makeText(
+//                        context,
+//                        "Выбранное время уже прошло",
+//                        Toast.LENGTH_SHORT
+//                    ).show()
+//                }
+//
+//                ScheduleResult.EXACT_ALARM_PERMISSION_REQUIRED -> {
+//                    Toast.makeText(
+//                        context,
+//                        "Нет разрешения на точные будильники",
+//                        Toast.LENGTH_SHORT
+//                    ).show()
+//                }
+//            }
+//        },
+//        enabled = reminderCount < 3,
+//        modifier = Modifier.fillMaxWidth()
+//    ) {
+//        Text(
+//            if (reminderCount < 3) {
+//                "Создать напоминание"
+//            } else {
+//                "Лимит напоминаний достигнут"
+//            }
+//        )
+//    }
+//}
+
+@Composable
+fun ReminderList(
+    reminders: List<Reminder>,
+    onDelete: (Int) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Мои напоминания",
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            Text(
+                text = "${reminders.size}/3",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+
+        if (reminders.isEmpty()) {
+            Text(
+                text = "У вас пока нет напоминаний",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        } else {
+            reminders.forEach { reminder ->
+
+                val dateTime = Instant
+                    .ofEpochMilli(reminder.time)
+                    .atZone(ZoneId.systemDefault())
+
+                val formatted = dateTime.format(
+                    DateTimeFormatter.ofPattern(
+                        "dd.MM.yyyy · HH:mm",
+                        Locale("ru")
+                    )
+                )
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = reminder.text.ifBlank { "Напоминание" },
+                                style = MaterialTheme.typography.titleMedium
+                            )
+
+                            Text(
+                                text = formatted,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        IconButton(
+                            onClick = { onDelete(reminder.id) }
+                        ) {
+                            Text(
+                                text = "✕",
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.clickable {
+                                    onDelete(reminder.id)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+fun ReminderManagementScreen(
+    content: HomeUiState.Content,
+    onChangeShowDatePicker: () -> Unit,
+    onChangeShowTimePicker: () -> Unit,
+    onChangeDate: (LocalDate) -> Unit,
+    onChangeTime: (LocalTime) -> Unit,
+    onUpdateReminders: () -> Unit,
+    onReminderTextChange: (String) -> Unit,
+) {
+    val context = LocalContext.current
+
+    val reminders = content.reminders;
+    val reminderText = content.reminderText
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
+
+        // Выбор даты и времени
+        DateTimePickerField(
+            content = content,
+            onChangeShowDatePicker = onChangeShowDatePicker,
+            onChangeShowTimePicker = onChangeShowTimePicker,
+            onChangeDate = onChangeDate,
+            onChangeTime = onChangeTime
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = reminderText,
+            onValueChange = onReminderTextChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            label = {
+                Text("Текст напоминания")
+            },
+            placeholder = {
+                Text("Например: оплатить интернет")
+            },
+            minLines = 2,
+            maxLines = 4
+        )
+
+        // Список напоминаний
+        ReminderList(
+            reminders = reminders,
+            onDelete = { id ->
+                deleteReminder(context, id)
+                onUpdateReminders()
+
+                Toast.makeText(
+                    context,
+                    "Напоминание удалено",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         )
     }
@@ -729,6 +1117,9 @@ private fun HomeContentPreview() {
             onChangeShowTimePicker = {},
             onChangeDate = {},
             onChangeTime = {},
+            onClearReminderSelection = {},
+            onUpdateReminders = {},
+            onReminderTextChange = {}
         )
     }
 }
@@ -776,6 +1167,9 @@ private fun HomeContentWithAlertDialogPreview() {
             onChangeShowTimePicker = {},
             onChangeDate = {},
             onChangeTime = {},
+            onClearReminderSelection = {},
+            onUpdateReminders = {},
+            onReminderTextChange = {}
         )
     }
 }
@@ -823,6 +1217,9 @@ private fun HomeContentWithDepositePreview() {
             onChangeShowTimePicker = {},
             onChangeDate = {},
             onChangeTime = {},
+            onClearReminderSelection = {},
+            onUpdateReminders = {},
+            onReminderTextChange = {}
         )
     }
 }

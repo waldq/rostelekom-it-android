@@ -1,8 +1,8 @@
 package dev.waldq.rostelekom.ui.home
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.util.Log
-import androidx.collection.emptyLongSet
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.waldq.rostelekom.data.repository.ApiException
@@ -12,7 +12,7 @@ import dev.waldq.rostelekom.models.AccountStatus
 import dev.waldq.rostelekom.models.CreatePaymentDto
 import dev.waldq.rostelekom.models.PaymentStatus
 import dev.waldq.rostelekom.models.TransactionType
-import dev.waldq.rostelekom.ui.history.HistoryUiState
+import dev.waldq.rostelekom.notifications.getReminders
 import dev.waldq.rostelekom.ui.home.TransactionUi.Companion.toRuDate
 import dev.waldq.rostelekom.validation.allowInputPaymentAmount
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +26,7 @@ import java.util.UUID
 class HomeViewModel(
     private val userRepository: UserApi,
     private val billingRepository: BillingApi,
+    private val appContext: Context,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val uiState = _uiState.asStateFlow() // снаружи только неизменяемое состояние
@@ -35,6 +36,12 @@ class HomeViewModel(
     // данные грузим сразу при открытии экрана
     init {
         load()
+    }
+
+    private fun updateContent(block: (HomeUiState.Content) -> HomeUiState.Content) {
+        _uiState.update { state ->
+            if (state is HomeUiState.Content) block(state) else state
+        }
     }
 
     // TODO пока репозиториев для профиля и счёта нет, данные захардкожены.
@@ -48,6 +55,7 @@ class HomeViewModel(
                     val account = userRepository.getMyAccount()
                     val transactions = userRepository.getMyTransactions() // транзакции для отображения
                     _uiState.value = HomeUiState.Content(
+                        reminders = getReminders(appContext),
                         showDatePicker = false,
                         showTimePicker = false,
                         notificationDate = null,
@@ -109,45 +117,31 @@ class HomeViewModel(
         }
     }
 
-    fun changeShowDialog(){
-        _uiState.update { state ->
-            if (state !is HomeUiState.Content) return@update state
+    fun changeShowDialog() = updateContent { it.copy(showDialog = !it.showDialog) }
+    fun changeShowDatePicker() = updateContent { it.copy(showDatePicker = !it.showDatePicker) }
+    fun changeShowTimePicker() = updateContent { it.copy(showTimePicker = !it.showTimePicker) }
 
-            state.copy(showDialog = !state.showDialog)
-        }
+    fun changeDate(date: LocalDate) = updateContent {
+        it.copy(notificationDate = date, showDatePicker = false)
     }
 
-    fun changeShowDatePicker(){
-        _uiState.update { state ->
-            if (state !is HomeUiState.Content) return@update state
-
-            state.copy(showDatePicker = !state.showDatePicker)
-        }
+    fun changeTime(time: LocalTime) = updateContent {
+        it.copy(notificationTime = time, showTimePicker = false)
     }
 
-    fun changeShowTimePicker(){
-        _uiState.update { state ->
-            if (state !is HomeUiState.Content) return@update state
-
-            state.copy(showTimePicker = !state.showTimePicker)
-        }
+    fun clearReminderSelection() = updateContent {
+        it.copy(notificationDate = null, notificationTime = null, showDatePicker = false,
+            showTimePicker = false)
     }
 
-    fun changeDate(date: LocalDate) {
-        _uiState.update { state ->
-            if (state !is HomeUiState.Content) return@update state
-
-            state.copy(notificationDate = date)
-        }
+    fun updateReminders() = updateContent {
+        it.copy(reminders = getReminders(appContext))
     }
 
-    fun changeTime(time: LocalTime) {
-        _uiState.update { state ->
-            if (state !is HomeUiState.Content) return@update state
-
-            state.copy(notificationTime = time)
-        }
+    fun reminderTextChange(reminderText: String) = updateContent {
+        it.copy(reminderText = reminderText)
     }
+
     fun updateDepositValue(value: String){
         if (!allowInputPaymentAmount(value)) return
         val current = _uiState.value
