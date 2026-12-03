@@ -244,7 +244,7 @@ class AdminViewModel(
             when (action) {
                 is AdminAction.SetTariffActive -> {
                     val tariff = if (action.active) {
-                        repository.updateTariff(action.tariff.id, UpdateTariffDto(active = true))
+                        repository.updateTariff(action.tariff.id.toString(), UpdateTariffDto(active = true))
                     } else {
                         repository.archiveTariff(action.tariff.id)
                     }
@@ -258,7 +258,7 @@ class AdminViewModel(
                 }
                 is AdminAction.CancelSubscription -> {
                     val subscription = repository.cancelSubscription(action.subscription.id, action.immediate)
-                    _uiState.update { it.copy(subscription = AdminLookup(subscription.id, subscription)) }
+                    _uiState.update { it.copy(subscription = AdminLookup(subscription.id.toString(), subscription)) }
                 }
                 is AdminAction.ChangeAccountStatus -> {
                     val account = repository.changeAccountStatus(action.account.id, ChangeAccountStatusDto(action.status))

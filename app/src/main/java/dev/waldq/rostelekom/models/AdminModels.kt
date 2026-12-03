@@ -20,24 +20,6 @@ data class AdminUserDto(
 }
 
 @Serializable
-enum class TariffCategory { MOBILE, INTERNET, TV }
-
-@Serializable
-enum class BillingPeriod { MONTH, MINUTE }
-
-@Serializable
-data class TariffDto(
-    val id: String,
-    val name: String,
-    val description: String? = null,
-    val category: TariffCategory,
-    val price: Money,
-    val currency: String,
-    val billingPeriod: BillingPeriod,
-    val active: Boolean,
-)
-
-@Serializable
 data class CreateTariffDto(
     val name: String,
     val description: String,
@@ -55,21 +37,6 @@ data class UpdateTariffDto(
     val active: Boolean? = null,
 )
 
-@Serializable
-enum class SubscriptionStatus { ACTIVE, SUSPENDED, CANCELED }
-
-@Serializable
-data class SubscriptionDto(
-    val id: String,
-    val userId: String,
-    val tariffName: String,
-    val status: SubscriptionStatus,
-    val price: Money,
-    val currency: String,
-    val billingPeriod: BillingPeriod,
-    val nextChargeAt: String? = null,
-    val cancelAtPeriodEnd: Boolean,
-)
 
 @Serializable
 data class ChangeAccountStatusDto(val accountStatus: AccountStatus)

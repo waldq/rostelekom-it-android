@@ -25,8 +25,9 @@ class RemoteTariffsRepository(private val api: TariffsApi) : TariffsApi {
     override suspend fun getMySubscriptions(
         page: Int,
         size: Int,
+        sort: List<String>
     ): PageDto<SubscriptionDto> =
-        safeApiCall { api.getMySubscriptions() }
+        safeApiCall { api.getMySubscriptions(page, size, sort) }
 
     override suspend fun getSubscription(id: String): SubscriptionDto =
         safeApiCall { api.getSubscription(id) }
@@ -36,4 +37,7 @@ class RemoteTariffsRepository(private val api: TariffsApi) : TariffsApi {
         immediate: Boolean,
     ): SubscriptionDto =
         safeApiCall { api.cancelSubscription(id, immediate) }
+
+    override suspend fun switchTariff(id: String): SubscriptionDto =
+        safeApiCall { api.switchTariff(id) }
 }

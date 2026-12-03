@@ -30,6 +30,7 @@ interface TariffsApi {
     suspend fun getMySubscriptions(
         @Query("page") page: Int = 0,
         @Query("size") size: Int = 20,
+        @Query("sort") sort: List<String> = listOf("status", "asc"),
     ): PageDto<SubscriptionDto>
 
     @GET("api/services/subscriptions/{id}")
@@ -39,5 +40,10 @@ interface TariffsApi {
     suspend fun cancelSubscription(
         @Path("id") id: String,
         @Query("immediate") immediate: Boolean = false
+    ): SubscriptionDto
+
+    @POST("api/services/subscriptions/{id}/switch")
+    suspend fun switchTariff(
+        @Path("id") id: String,
     ): SubscriptionDto
 }

@@ -1,4 +1,4 @@
-import java.util.Properties
+    import java.util.Properties
 
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
@@ -31,6 +31,11 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+//        ndk {
+//            // Добавьте x86 и x86_64, если тестируете на эмуляторе
+//            abiFilters 'armeabi-v7a'; 'arm64-v8a', 'x86', 'x86_64'
+//        }
     }
 
     buildTypes {

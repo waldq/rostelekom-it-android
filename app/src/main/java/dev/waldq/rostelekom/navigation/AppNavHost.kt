@@ -34,6 +34,7 @@ import dev.waldq.rostelekom.ui.login.LoginRoute
 import dev.waldq.rostelekom.ui.otp.OtpRoute
 import dev.waldq.rostelekom.ui.profile.ProfileRoute
 import dev.waldq.rostelekom.ui.registration.RegistrationRoute
+import dev.waldq.rostelekom.ui.services.TariffsRoute
 import dev.waldq.rostelekom.ui.speedtest.SpeedtestRoute
 
 import kotlinx.coroutines.launch
@@ -156,9 +157,7 @@ fun AppNavHost(
             }
 
             composable<Tariffs> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(text = "Тарифы - TODO")
-                }
+                TariffsRoute()
             }
 
             composable<Profile> {

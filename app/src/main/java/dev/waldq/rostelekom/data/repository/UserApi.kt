@@ -1,6 +1,7 @@
 package dev.waldq.rostelekom.data.repository
 
 import dev.waldq.rostelekom.models.AccountDto
+import dev.waldq.rostelekom.models.PageDto
 import dev.waldq.rostelekom.models.PagedModel
 import dev.waldq.rostelekom.models.TransactionDto
 import dev.waldq.rostelekom.models.UserProfileDto
@@ -18,5 +19,5 @@ interface UserApi {
     suspend fun getMyAccount(): AccountDto
 
     @GET("/api/billing/accounts/me/transactions")
-    suspend fun getMyTransactions(): PagedModel<TransactionDto> // TODO сделать чтобы можно было выбирать сколько выводить
+    suspend fun getMyTransactions(): PageDto<TransactionDto> // TODO сделать чтобы можно было выбирать сколько выводить
 }

@@ -4,11 +4,15 @@ import android.annotation.SuppressLint
 import android.content.Context
 import dev.waldq.rostelekom.data.local.TokenStorage
 import dev.waldq.rostelekom.data.remote.ApiClient
+import dev.waldq.rostelekom.data.repository.AdminApi
 import dev.waldq.rostelekom.data.repository.AuthApi
 import dev.waldq.rostelekom.data.repository.BillingApi
+import dev.waldq.rostelekom.data.repository.RemoteAdminRepository
 import dev.waldq.rostelekom.data.repository.RemoteAuthRepository
 import dev.waldq.rostelekom.data.repository.RemoteBillingRepository
+import dev.waldq.rostelekom.data.repository.RemoteTariffsRepository
 import dev.waldq.rostelekom.data.repository.RemoteUserRepository
+import dev.waldq.rostelekom.data.repository.TariffsApi
 import dev.waldq.rostelekom.data.repository.UserApi
 import kotlinx.coroutines.runBlocking
 

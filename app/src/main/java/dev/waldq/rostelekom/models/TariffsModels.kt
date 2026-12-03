@@ -4,14 +4,15 @@ import dev.waldq.rostelekom.models.serialization.Money
 import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
-enum class TariffCategory {
-    INTERNET,
-    TV,
-    MOBILE,
+enum class TariffCategory (val type: String) {
+    INTERNET("Домашний интернет"),
+    TV("Телевидение"),
+    MOBILE("Мобильная связь"),
 }
 
-enum class BillingPeriod {
-    MONTH
+enum class BillingPeriod (val ru: String) {
+    MONTH("Месяц"),
+    MINUTE("Минута"),
 }
 
 enum class SubscriptionStatus {
