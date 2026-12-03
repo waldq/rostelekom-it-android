@@ -26,6 +26,7 @@ import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 
 import dev.waldq.rostelekom.di.AppContainer
+import dev.waldq.rostelekom.ui.admin.AdminRoute
 import dev.waldq.rostelekom.ui.history.HistoryRoute
 import dev.waldq.rostelekom.ui.home.HomeRoute
 import dev.waldq.rostelekom.ui.profile.ProfileScreen
@@ -170,12 +171,19 @@ fun AppNavHost(
                             }
                         }
                     },
+                    openAdmin = {
+                        navController.navigate(Admin) { launchSingleTop = true }
+                    },
                     openSpeedtest = {
                         navController.navigate(Speedtest) {
                             popUpTo(navController.graph.id) { inclusive = true }
                         }
                     }
                 )
+            }
+
+            composable<Admin> {
+                AdminRoute(onBack = { navController.popBackStack() })
             }
 
             composable<Speedtest> {

@@ -69,7 +69,7 @@ class NotificationReceiver : BroadcastReceiver() {
         )
 
         val notification = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification_bell)
             .setContentTitle("Напоминание")
             .setContentText(reminderText)
             .setStyle(

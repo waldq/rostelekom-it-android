@@ -3,6 +3,7 @@ package dev.waldq.rostelekom.ui.profile
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -15,8 +16,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -24,7 +27,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -38,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -49,12 +50,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.waldq.rostelekom.R
 import dev.waldq.rostelekom.di.AppContainer
 import dev.waldq.rostelekom.ui.theme.RostelekomitandroidTheme
-import androidx.core.net.toUri
 
 @Composable
 fun ProfileRoute(
     onLogout: () -> Unit,
     openSpeedtest: () -> Unit,
+    openAdmin: () -> Unit,
     viewModel: ProfileViewModel = viewModel {
         ProfileViewModel(
             userRepository = AppContainer.userRepository,
@@ -63,11 +64,13 @@ fun ProfileRoute(
     },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val claims by AppContainer.tokenStorage.accessTokenClaims.collectAsStateWithLifecycle(initialValue = null)
 
     ProfileScreen(
         uiState = uiState,
         onLogout = onLogout,
         openSpeedtest = openSpeedtest,
+        openAdmin = openAdmin.takeIf { claims?.canOpenAdmin == true },
     )
 }
 
@@ -78,6 +81,7 @@ fun ProfileScreen(
     modifier: Modifier = Modifier,
     onLogout: () -> Unit,
     openSpeedtest: () -> Unit,
+    openAdmin: (() -> Unit)? = null,
 ) {
     if (uiState is ProfileUiState.Content) {
         Scaffold(
@@ -139,6 +143,7 @@ fun ProfileScreen(
 
             Column(modifier = Modifier
                 .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -259,6 +264,22 @@ fun ProfileScreen(
                             }
                         }
                     )
+                    if (openAdmin != null) {
+                        Spacer(modifier.height(1.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)))
+                        ListItem(
+                            headlineContent = {
+                                TextButton(
+                                    onClick = openAdmin,
+                                    colors = ButtonDefaults.buttonColors().copy(
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                        containerColor = Color.Transparent,
+                                    ),
+                                ) {
+                                    Text("Админ-панель", modifier = Modifier.fillMaxWidth())
+                                }
+                            },
+                        )
+                    }
                     Spacer(modifier.height(1.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)))
                     ListItem(
                         headlineContent = {
@@ -308,13 +329,3 @@ private fun ProfileScreenPreview() {
         )
     }
 }
-
-//@Preview(showSystemUi = true, device = "spec:width=360dp,height=780dp")
-//@Composable
-//fun HomeScreenPreview() {
-//    RostelekomitandroidTheme{
-//        HomeScreen {
-//            {}
-//        }
-//    }
-//}
