@@ -1,6 +1,9 @@
 package dev.waldq.rostelekom.ui.home
 
 import dev.waldq.rostelekom.models.AccountStatus
+import dev.waldq.rostelekom.notifications.Reminder
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -26,6 +29,12 @@ sealed interface HomeUiState {
      * @property transactions последние операции, новые первыми.
      */
     data class Content(
+        val reminderText: String = "",
+        val showDatePicker: Boolean,
+        val showTimePicker: Boolean,
+        val notificationDate: LocalDate?,
+        val notificationTime: LocalTime?,
+        val showDialog: Boolean,
         val depositeValue: String,
         val showDeposite: Boolean,
         val selectedItem: Int,
@@ -34,7 +43,9 @@ sealed interface HomeUiState {
         val accountNumber: String? = null,
         val status: AccountStatus? = null,
         val transactions: List<TransactionUi>,
+        val reminders: List<Reminder> = emptyList(),
     ) : HomeUiState {
+
         val depositeAmount: Double
             get() = depositeValue?.replace(',', '.')?.toDoubleOrNull() ?: 0.0
         val statusText = when (status) {

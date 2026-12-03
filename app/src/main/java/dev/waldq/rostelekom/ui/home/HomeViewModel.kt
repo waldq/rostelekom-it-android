@@ -1,8 +1,8 @@
 package dev.waldq.rostelekom.ui.home
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.util.Log
-import androidx.collection.emptyLongSet
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.waldq.rostelekom.data.repository.ApiException
@@ -12,17 +12,21 @@ import dev.waldq.rostelekom.models.AccountStatus
 import dev.waldq.rostelekom.models.CreatePaymentDto
 import dev.waldq.rostelekom.models.PaymentStatus
 import dev.waldq.rostelekom.models.TransactionType
+import dev.waldq.rostelekom.notifications.getReminders
 import dev.waldq.rostelekom.ui.home.TransactionUi.Companion.toRuDate
 import dev.waldq.rostelekom.validation.allowInputPaymentAmount
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalTime
 import java.util.UUID
 
 class HomeViewModel(
     private val userRepository: UserApi,
     private val billingRepository: BillingApi,
+    private val appContext: Context,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val uiState = _uiState.asStateFlow() // снаружи только неизменяемое состояние
@@ -34,29 +38,40 @@ class HomeViewModel(
         load()
     }
 
-    // TODO пока репозиториев для профиля и счёта нет, данные захардкожены.
-    //  Потом здесь будут запросы /api/users/me, /api/billing/accounts/me и .../transactions
-    fun load() {
-        viewModelScope.launch {
-            try {
-                fillUiState()
-            } catch (e: ApiException) {
-                _uiState.value =
-                    if (e.statusCode == 401) HomeUiState.SessionExpired else HomeUiState.Error(e.message)
-            }
-
-
-
+    private fun updateContent(block: (HomeUiState.Content) -> HomeUiState.Content) {
+        _uiState.update { state ->
+            if (state is HomeUiState.Content) block(state) else state
         }
     }
 
-    suspend fun fillUiState() {
+    // TODO пока репозиториев для профиля и счёта нет, данные захардкожены.
+    //  Потом здесь будут запросы /api/users/me, /api/billing/accounts/me и .../transactions
+    fun load() {
+        viewModelScope.launch { refresh() }
+    }
+
+    suspend fun refresh() {
+        try {
+            fillUiState()
+        } catch (e: ApiException) {
+            _uiState.value =
+                if (e.statusCode == 401) HomeUiState.SessionExpired else HomeUiState.Error(e.message)
+        }
+    }
+
+    private suspend fun fillUiState() {
         val user = userRepository.getProfile()
         val greeting = "Добрый день, ${user.firstName}"
         try {
             val account = userRepository.getMyAccount()
             val transactions = userRepository.getMyTransactions() // транзакции для отображения
             _uiState.value = HomeUiState.Content(
+                reminders = getReminders(appContext),
+                showDatePicker = false,
+                showTimePicker = false,
+                notificationDate = null,
+                notificationTime = null,
+                showDialog = false,
                 depositeValue = "",
                 showDeposite = false,
                 selectedItem = 0,
@@ -88,6 +103,11 @@ class HomeViewModel(
             val current = _uiState.value
             if (current is HomeUiState.NoAccounts)
                 _uiState.value = HomeUiState.Content(
+                    showDatePicker = false,
+                    showTimePicker = false,
+                    notificationDate = null,
+                    notificationTime = null,
+                    showDialog = false,
                     depositeValue = "",
                     showDeposite = false,
                     selectedItem = 0,
@@ -96,17 +116,33 @@ class HomeViewModel(
                     accountNumber = "№ ${account.number.chunked(4).joinToString(" ")}",
                     status = AccountStatus.ACTIVE,
                     transactions = emptyList()
-                    )
+                )
         }
     }
 
-    fun updateBalance(value: Double) {
-        viewModelScope.launch {
-            val account = userRepository.getMyAccount()
-            val current = _uiState.value
-            if (current is HomeUiState.Content && current.balance != null)
-                _uiState.value = current.copy(balance = account.balance.toDouble());
-        }
+    fun changeShowDialog() = updateContent { it.copy(showDialog = !it.showDialog) }
+    fun changeShowDatePicker() = updateContent { it.copy(showDatePicker = !it.showDatePicker) }
+    fun changeShowTimePicker() = updateContent { it.copy(showTimePicker = !it.showTimePicker) }
+
+    fun changeDate(date: LocalDate) = updateContent {
+        it.copy(notificationDate = date, showDatePicker = false)
+    }
+
+    fun changeTime(time: LocalTime) = updateContent {
+        it.copy(notificationTime = time, showTimePicker = false)
+    }
+
+    fun clearReminderSelection() = updateContent {
+        it.copy(notificationDate = null, notificationTime = null, showDatePicker = false,
+            showTimePicker = false)
+    }
+
+    fun updateReminders() = updateContent {
+        it.copy(reminders = getReminders(appContext))
+    }
+
+    fun reminderTextChange(reminderText: String) = updateContent {
+        it.copy(reminderText = reminderText)
     }
 
     fun updateDepositValue(value: String){
