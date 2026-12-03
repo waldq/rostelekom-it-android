@@ -47,50 +47,53 @@ class HomeViewModel(
     // TODO пока репозиториев для профиля и счёта нет, данные захардкожены.
     //  Потом здесь будут запросы /api/users/me, /api/billing/accounts/me и .../transactions
     fun load() {
-        viewModelScope.launch {
-            try {
-                val user = userRepository.getProfile()
-                val greeting = "Добрый день, ${user.firstName}"
-                try {
-                    val account = userRepository.getMyAccount()
-                    val transactions = userRepository.getMyTransactions() // транзакции для отображения
-                    _uiState.value = HomeUiState.Content(
-                        reminders = getReminders(appContext),
-                        showDatePicker = false,
-                        showTimePicker = false,
-                        notificationDate = null,
-                        notificationTime = null,
-                        showDialog = false,
-                        depositeValue = "",
-                        showDeposite = false,
-                        selectedItem = 0,
-                        greeting = greeting,
-                        balance = account.balance.toDouble(),
-                        accountNumber = "№ ${account.number.chunked(4).joinToString(" ")}",
-                        status = account.status,
-                        transactions = transactions.content.map {
-                            TransactionUi(
-                                id = it.id,
-                                title = it.type.title,
-                                date = toRuDate(it.createdAt),
-                                amount = it.amount.toPlainString(),
-                                isIncome = it.type != TransactionType.CHARGE,
-                            )
-                        }.take(3),
+        viewModelScope.launch { refresh() }
+    }
+
+    suspend fun refresh() {
+        try {
+            fillUiState()
+        } catch (e: ApiException) {
+            _uiState.value =
+                if (e.statusCode == 401) HomeUiState.SessionExpired else HomeUiState.Error(e.message)
+        }
+    }
+
+    private suspend fun fillUiState() {
+        val user = userRepository.getProfile()
+        val greeting = "Добрый день, ${user.firstName}"
+        try {
+            val account = userRepository.getMyAccount()
+            val transactions = userRepository.getMyTransactions() // транзакции для отображения
+            _uiState.value = HomeUiState.Content(
+                reminders = getReminders(appContext),
+                showDatePicker = false,
+                showTimePicker = false,
+                notificationDate = null,
+                notificationTime = null,
+                showDialog = false,
+                depositeValue = "",
+                showDeposite = false,
+                selectedItem = 0,
+                greeting = greeting,
+                balance = account.balance.toDouble(),
+                accountNumber = "№ ${account.number.chunked(4).joinToString(" ")}",
+                status = account.status,
+                transactions = transactions.content.map {
+                    TransactionUi(
+                        id = it.id,
+                        title = it.type.title,
+                        date = toRuDate(it.createdAt),
+                        amount = it.amount.toPlainString(),
+                        isIncome = it.type != TransactionType.CHARGE,
                     )
-                } catch (e: ApiException) {
-                    if (e.statusCode == 404) {   // у нового юзера счёта ещё нет, это не ошибка
-                        _uiState.value =
-                            HomeUiState.NoAccounts(greeting = greeting)
-                    } else throw e
-                }
-            } catch (e: ApiException) {
+                }.take(3),
+            )
+        } catch (e: ApiException) {
+            if (e.statusCode == 404) {   // у нового юзера счёта ещё нет, это не ошибка
                 _uiState.value =
-                    if (e.statusCode == 401) HomeUiState.SessionExpired else HomeUiState.Error(e.message)
-            }
-
-
-
+                    HomeUiState.NoAccounts(greeting = greeting)
+            } else throw e
         }
     }
 
@@ -113,7 +116,7 @@ class HomeViewModel(
                     accountNumber = "№ ${account.number.chunked(4).joinToString(" ")}",
                     status = AccountStatus.ACTIVE,
                     transactions = emptyList()
-                    )
+                )
         }
     }
 

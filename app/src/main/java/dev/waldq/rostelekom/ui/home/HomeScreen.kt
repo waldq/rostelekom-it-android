@@ -48,6 +48,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -55,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,6 +98,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeRoute(onSessionExpired: () -> Unit) {
@@ -131,7 +135,8 @@ fun HomeRoute(onSessionExpired: () -> Unit) {
             onChangeTime = viewModel::changeTime,
             onClearReminderSelection = viewModel::clearReminderSelection,
             onUpdateReminders = viewModel::updateReminders,
-            onReminderTextChange = viewModel::reminderTextChange
+            onReminderTextChange = viewModel::reminderTextChange,
+            onRefresh = viewModel::refresh,
 
         )
         is HomeUiState.NoAccounts -> CreateAccount(state, viewModel::createAccount)
@@ -157,9 +162,14 @@ fun HomeScreen(
     onClearReminderSelection: () -> Unit,
     onUpdateReminders: () -> Unit,
     onReminderTextChange: (String) -> Unit,
+    onRefresh: suspend () -> Unit,
     ) {
     val context = LocalContext.current
     
+    val scope = rememberCoroutineScope()
+    val refreshState = rememberPullToRefreshState()
+    var isRefreshing by remember { mutableStateOf(false) }
+
     Scaffold { innerPadding ->
         if (content.showDialog){
             AlertDialog(
@@ -328,47 +338,64 @@ fun HomeScreen(
 
             }
         }
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .statusBarsPadding()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(13.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            state = refreshState,
+            onRefresh = {
+                if (!isRefreshing) {
+                    isRefreshing = true
+                    scope.launch {
+                        try {
+                            onRefresh()
+                        } finally {
+                            isRefreshing = false
+                        }
+                    }
+                }
+            },
         ) {
-            item {
-                Column {
-                    Text(
-                        text = "ЛИЧНЫЙ КАБИНЕТ",
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.6.sp),
-                    )
-                    Text(
-                        text = content.greeting,
-                        modifier = Modifier.padding(top = 4.dp),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.headlineLarge,
-                    )
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding()
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(13.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                item {
+                    Column {
+                        Text(
+                            text = "ЛИЧНЫЙ КАБИНЕТ",
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.6.sp),
+                        )
+                        Text(
+                            text = content.greeting,
+                            modifier = Modifier.padding(top = 4.dp),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.headlineLarge,
+                        )
+                    }
                 }
-            }
 
-            item { BalanceCard(content) }
+                item { BalanceCard(content) }
 
-            item {
-                Button(
-                    onClick = onChangeShowDeposit,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
-                ) {
-                    Text("Пополнить баланс")
+                item {
+                    Button(
+                        onClick = onChangeShowDeposit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                    ) {
+                        Text("Пополнить баланс")
+                    }
                 }
-            }
 
-            item { TransactionsCard(content.transactions) }
+                item { TransactionsCard(content.transactions) }
+            }
         }
 
         Box(modifier = Modifier
@@ -1031,7 +1058,8 @@ private fun HomeContentPreview() {
             onChangeTime = {},
             onClearReminderSelection = {},
             onUpdateReminders = {},
-            onReminderTextChange = {}
+            onReminderTextChange = {},
+            onRefresh = {},
         )
     }
 }
@@ -1081,7 +1109,8 @@ private fun HomeContentWithAlertDialogPreview() {
             onChangeTime = {},
             onClearReminderSelection = {},
             onUpdateReminders = {},
-            onReminderTextChange = {}
+            onReminderTextChange = {},
+            onRefresh = {},
         )
     }
 }
@@ -1131,7 +1160,8 @@ private fun HomeContentWithDepositePreview() {
             onChangeTime = {},
             onClearReminderSelection = {},
             onUpdateReminders = {},
-            onReminderTextChange = {}
+            onReminderTextChange = {},
+            onRefresh = {},
         )
     }
 }
