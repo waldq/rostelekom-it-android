@@ -6,6 +6,7 @@ import android.net.Uri
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -201,7 +202,9 @@ fun ProfileScreen(
                             )
                         }
                     )
-                    Spacer(modifier.height(1.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)))
+                    Spacer(modifier
+                        .height(1.dp)
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)))
                     ListItem(
                         headlineContent = { Text(uiState.accountNumber) },
                         modifier = Modifier.fillMaxWidth(),
@@ -238,7 +241,11 @@ fun ProfileScreen(
                             }
                         },
                     )
-                    Spacer(modifier.height(1.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)))
+                    Spacer(
+                        modifier
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                    )
                     ListItem(
                         headlineContent = {
                             val context = LocalContext.current
@@ -265,7 +272,11 @@ fun ProfileScreen(
                         }
                     )
                     if (openAdmin != null) {
-                        Spacer(modifier.height(1.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)))
+                        Spacer(
+                            modifier
+                                .height(1.dp)
+                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                        )
                         ListItem(
                             headlineContent = {
                                 TextButton(
@@ -280,7 +291,11 @@ fun ProfileScreen(
                             },
                         )
                     }
-                    Spacer(modifier.height(1.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)))
+                    Spacer(
+                        modifier
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                    )
                     ListItem(
                         headlineContent = {
                             TextButton(
@@ -288,7 +303,7 @@ fun ProfileScreen(
                                 colors = ButtonDefaults.buttonColors().copy(
                                     contentColor = MaterialTheme.colorScheme.error,
                                     containerColor = Color.Transparent,
-                                    )
+                                )
                             ) {
                                 Text(
                                     text = "Выйти",
@@ -307,7 +322,84 @@ fun ProfileScreen(
                         },
                     )
                 }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    elevation = CardDefaults.elevatedCardElevation(
+                        defaultElevation = 10.dp
+                    )
+                ) {
+                    Column {
+                        Text(
+                            text = "Частые вопросы",
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(16.dp)
+                        )
+
+                        FaqItem(
+                            question = "Как пополнить счёт?",
+                            answer = "Пополнить счёт можно на главной странице."
+                        )
+
+                        FaqItem(
+                            question = "Как поменять тариф?",
+                            answer = "Поменять тариф можно на странице тарифов."
+                        )
+
+                        FaqItem(
+                            question = "Где посмотреть историю?",
+                            answer = "История операций доступна на странице истории."
+                        )
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+fun FaqItem(
+    question: String,
+    answer: String
+) {
+    val expanded = remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                expanded.value = !expanded.value
+            }
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = question,
+                style = MaterialTheme.typography.bodyLarge
+            )
+
+            Text(
+                text = if (expanded.value) "⌃" else "⌄",
+                style = MaterialTheme.typography.titleLarge
+            )
+        }
+
+        if (expanded.value) {
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = answer,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
