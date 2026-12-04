@@ -37,6 +37,12 @@ val ButtonTextDisabledGray = Color(0xFFA3A8B0)
 
 val TransactionsCardColor = Color(0xFFF5F7FA)
 
+val BlueCard = Color(0xFF087FC5)
+
+val PurpleCard = Color(0xFF7200CE)
+
+val OrangeCard = Color(0xFFFF570D)
+
 val BalanceGradient = Brush.linearGradient(
     colors = listOf(BalanceStart, BalanceMiddle, BalanceEnd),
 )

@@ -10,7 +10,9 @@ import dev.waldq.rostelekom.data.repository.BillingApi
 import dev.waldq.rostelekom.data.repository.RemoteAdminRepository
 import dev.waldq.rostelekom.data.repository.RemoteAuthRepository
 import dev.waldq.rostelekom.data.repository.RemoteBillingRepository
+import dev.waldq.rostelekom.data.repository.RemoteTariffsRepository
 import dev.waldq.rostelekom.data.repository.RemoteUserRepository
+import dev.waldq.rostelekom.data.repository.TariffsApi
 import dev.waldq.rostelekom.data.repository.UserApi
 import kotlinx.coroutines.runBlocking
 
@@ -35,6 +37,10 @@ object AppContainer {
 
     val billingRepository: BillingApi by lazy {
         RemoteBillingRepository(api = ApiClient.create<BillingApi>())
+    }
+
+    val tariffsRepository: TariffsApi by lazy {
+        RemoteTariffsRepository(api = ApiClient.create<TariffsApi>())
     }
 
     val adminRepository: AdminApi by lazy {

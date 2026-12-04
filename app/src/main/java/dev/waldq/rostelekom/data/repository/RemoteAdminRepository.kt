@@ -5,6 +5,7 @@ import dev.waldq.rostelekom.models.ChangeAccountStatusDto
 import dev.waldq.rostelekom.models.CreateTariffDto
 import dev.waldq.rostelekom.models.TariffCategory
 import dev.waldq.rostelekom.models.UpdateTariffDto
+import kotlin.uuid.Uuid
 
 class RemoteAdminRepository(private val api: AdminApi) : AdminApi {
     override suspend fun getAdmins(page: Long, size: Int) =
@@ -31,13 +32,13 @@ class RemoteAdminRepository(private val api: AdminApi) : AdminApi {
     override suspend fun updateTariff(id: String, body: UpdateTariffDto) =
         safeApiCall { api.updateTariff(id, body) }
 
-    override suspend fun archiveTariff(id: String) =
+    override suspend fun archiveTariff(id: Uuid) =
         safeApiCall { api.archiveTariff(id) }
 
     override suspend fun getSubscription(id: String) =
         safeApiCall { api.getSubscription(id) }
 
-    override suspend fun cancelSubscription(id: String, immediate: Boolean) =
+    override suspend fun cancelSubscription(id: Uuid, immediate: Boolean) =
         safeApiCall { api.cancelSubscription(id, immediate) }
 
     override suspend fun getAccount(id: String) =

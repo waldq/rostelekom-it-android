@@ -32,12 +32,4 @@ data class TransactionUi(
     val date: String,
     val amount: String,
     val isIncome: Boolean,
-) {
-    companion object {
-        fun toRuDate(date: String): String {
-            return ZonedDateTime.parse(date)
-                .withZoneSameInstant(java.time.ZoneId.systemDefault())
-                .format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss", Locale("ru")))
-        }
-    }
-}
+)

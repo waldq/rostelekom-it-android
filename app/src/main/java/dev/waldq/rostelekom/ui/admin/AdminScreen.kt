@@ -269,7 +269,7 @@ private fun TariffCatalog(
             Text("${tariff.category.label()} · ${tariff.price.toPlainString()} ${tariff.currency} ${tariff.billingPeriod.label()}")
             Text(if (tariff.active) "Активен" else "В архиве")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { onEdit(tariff.id) }, enabled = enabled) {
+                TextButton(onClick = { onEdit(tariff.id.toString()) }, enabled = enabled) {
                     Text("Изменить")
                 }
                 TextButton(

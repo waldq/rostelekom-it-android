@@ -1,5 +1,6 @@
 package dev.waldq.rostelekom.ui.admin
 
+import androidx.compose.ui.graphics.Color
 import dev.waldq.rostelekom.models.AccountDto
 import dev.waldq.rostelekom.models.AccountStatus
 import dev.waldq.rostelekom.models.AdminUserDto
@@ -8,6 +9,11 @@ import dev.waldq.rostelekom.models.PaymentDto
 import dev.waldq.rostelekom.models.SubscriptionDto
 import dev.waldq.rostelekom.models.TariffCategory
 import dev.waldq.rostelekom.models.TariffDto
+import dev.waldq.rostelekom.ui.theme.BalanceEnd
+import dev.waldq.rostelekom.ui.theme.BlueCard
+import dev.waldq.rostelekom.ui.theme.OrangeCard
+import dev.waldq.rostelekom.ui.theme.PurpleCard
+import kotlin.uuid.Uuid
 
 enum class AdminSection(val title: String) {
     TARIFFS("Тарифы"),
@@ -48,12 +54,13 @@ data class AdminUsersUiState(
     val loaded: Boolean = false,
 )
 
-data class AdminLookup<T>(val id: String = "", val result: T? = null)
+data class AdminLookup<T>(val id: String = "", val result: T? = null) {
+}
 
-enum class TariffAccent(val label: String) {
-    PURPLE("Фиолетовый"),
-    BLUE("Синий"),
-    ORANGE("Оранжевый"),
+enum class TariffAccent(val label: String, val color: Color) {
+    PURPLE("Фиолетовый", PurpleCard),
+    BLUE("Синий", BlueCard),
+    ORANGE("Оранжевый", OrangeCard),
 }
 
 data class TariffForm(
@@ -68,6 +75,15 @@ data class TariffForm(
     val accent: TariffAccent = TariffAccent.PURPLE,
     private val sourceDescription: String? = null,
 ) {
+    constructor(
+        id: Uuid,
+        name: String,
+        price: String,
+        category: TariffCategory,
+        period: BillingPeriod,
+        sourceDescription: String
+    ) : this()
+
     fun featureLines(): List<String> = features.lineSequence()
         .map(String::trim)
         .filter(String::isNotEmpty)
@@ -98,7 +114,7 @@ data class TariffForm(
 
     companion object {
         fun from(tariff: TariffDto): TariffForm = fromDescription(tariff.description).copy(
-            id = tariff.id,
+            id = tariff.id.toString(),
             name = tariff.name,
             price = tariff.price.toPlainString(),
             category = tariff.category,

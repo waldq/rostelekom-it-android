@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -146,6 +147,7 @@ fun HomeRoute(onSessionExpired: () -> Unit) {
 }
 
 
+@RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("UseKtx", "QueryPermissionsNeeded")
 @Composable
@@ -550,6 +552,7 @@ private fun Loading(){
     }
 }
 
+@RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateTimePickerField(
@@ -562,6 +565,7 @@ fun DateTimePickerField(
 ){
     val futureSelectableDates = object : SelectableDates {
 
+        @RequiresApi(Build.VERSION_CODES.O)
         override fun isSelectableDate(utcTimeMillis: Long): Boolean {
             val selectedDate = Instant.ofEpochMilli(utcTimeMillis)
                 .atZone(ZoneOffset.UTC)
@@ -570,6 +574,7 @@ fun DateTimePickerField(
             return !selectedDate.isBefore(LocalDate.now())
         }
 
+        @RequiresApi(Build.VERSION_CODES.O)
         override fun isSelectableYear(year: Int): Boolean {
             return year >= LocalDate.now().year
         }
@@ -716,6 +721,7 @@ fun DateTimePickerField(
 
 
 
+@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun ReminderList(
     reminders: List<Reminder>,
@@ -814,6 +820,7 @@ fun ReminderList(
 }
 
 
+@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun ReminderManagementScreen(
     content: HomeUiState.Content,
@@ -1013,6 +1020,7 @@ private fun TransactionRow(transaction: TransactionUi) {
     }
 }
 
+@RequiresApi(Build.VERSION_CODES.O)
 @Preview(showSystemUi = true, device = "spec:width=360dp,height=780dp")
 @Composable
 private fun HomeContentPreview() {
@@ -1064,6 +1072,7 @@ private fun HomeContentPreview() {
     }
 }
 
+@RequiresApi(Build.VERSION_CODES.O)
 @Preview(showSystemUi = true, device = "spec:width=360dp,height=780dp")
 @Composable
 private fun HomeContentWithAlertDialogPreview() {
@@ -1115,6 +1124,7 @@ private fun HomeContentWithAlertDialogPreview() {
     }
 }
 
+@RequiresApi(Build.VERSION_CODES.O)
 @Preview(showSystemUi = true, device = "spec:width=360dp,height=780dp")
 @Composable
 private fun HomeContentWithDepositePreview() {

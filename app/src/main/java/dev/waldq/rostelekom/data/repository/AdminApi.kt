@@ -18,6 +18,7 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import kotlin.uuid.Uuid
 
 interface AdminApi {
     @GET("api/admin/admins")
@@ -52,14 +53,14 @@ interface AdminApi {
     suspend fun updateTariff(@Path("id") id: String, @Body body: UpdateTariffDto): TariffDto
 
     @DELETE("api/services/tariffs/{id}")
-    suspend fun archiveTariff(@Path("id") id: String): TariffDto
+    suspend fun archiveTariff(@Path("id") id: Uuid): TariffDto
 
     @GET("api/services/subscriptions/{id}")
     suspend fun getSubscription(@Path("id") id: String): SubscriptionDto
 
     @POST("api/services/subscriptions/{id}/cancel")
     suspend fun cancelSubscription(
-        @Path("id") id: String,
+        @Path("id") id: Uuid,
         @Query("immediate") immediate: Boolean,
     ): SubscriptionDto
 

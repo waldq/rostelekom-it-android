@@ -1,5 +1,7 @@
 package dev.waldq.rostelekom.ui.home
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import dev.waldq.rostelekom.models.AccountStatus
 import dev.waldq.rostelekom.notifications.Reminder
 import java.time.LocalDate
@@ -69,12 +71,4 @@ data class TransactionUi(
     val date: String,
     val amount: String,
     val isIncome: Boolean,
-){
-    companion object {
-        fun toRuDate(date: String): String {
-            return ZonedDateTime.parse(date)
-                .withZoneSameInstant(java.time.ZoneId.systemDefault())
-                .format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss", Locale("ru")))
-        }
-    }
-}
+)
