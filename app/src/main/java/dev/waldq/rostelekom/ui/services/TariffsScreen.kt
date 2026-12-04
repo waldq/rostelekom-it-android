@@ -24,12 +24,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.waldq.rostelekom.di.AppContainer
 import dev.waldq.rostelekom.models.TariffCategory
 import dev.waldq.rostelekom.models.TariffDto
 import dev.waldq.rostelekom.ui.admin.TariffForm
+import dev.waldq.rostelekom.ui.components.toRuDate
 import kotlin.uuid.Uuid
 
 // --------------------------------------------------
@@ -43,6 +47,13 @@ fun TariffsRoute(
         tariffsRepository = AppContainer.tariffsRepository,
     ) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Триггерит загрузку каждый раз, когда экран становится активным (ON_RESUME)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.load()
+    }
 
     when (val state = uiState) {
         is TariffsUiState.Loading -> Box(
@@ -59,6 +70,7 @@ fun TariffsRoute(
             onSubscribe = viewModel::subscribe,
             onCancelSubscription = viewModel::cancelSubscription,
             onChangeShowCurrentTariffDetails = viewModel::changeShowCurrentTariffDetails,
+            onChangePendingTariff = viewModel::changePendingTariff
         )
         is TariffsUiState.Error -> Box(
             Modifier.fillMaxSize(),
@@ -77,16 +89,17 @@ fun TariffsRoute(
 fun TariffsScreen(
     content: TariffsUiState.Content,
     onChangeSelectedCategory: (TariffCategory) -> Unit,
-    onSwitchTariff: (Uuid) -> Unit,
+    onSwitchTariff: (Uuid, Uuid) -> Unit,
     onSubscribe: (Uuid) -> Unit,
-    onCancelSubscription: (String) -> Unit,
+    onCancelSubscription: (Uuid) -> Unit,
     onChangeShowCurrentTariffDetails: () -> Unit,
+    onChangePendingTariff: (TariffDto?) -> Unit,
 ) {
     val categories = content.tariffsByCategory.keys
 
     val selectedCategory = content.selectedCategory
 
-    var pendingTariff = content.pendingTariff
+    val pendingTariff = content.pendingTariff
 
     val subscriptions = content.subscriptionByCategory
 
@@ -199,12 +212,11 @@ fun TariffsScreen(
                         pageSize = PageSize.Fixed(290.dp)
                     ) { page ->
                         val tariff = tariffList[page]
-
                         TariffCard(
                             tariff = tariff,
-                            isCurrent = tariff == subscriptions[selectedCategory],
+                            isCurrent = tariff.id == mySubscription?.first?.id,
                             onClick = {
-                                pendingTariff = tariff
+                                onChangePendingTariff(tariff)
                             }
                         )
                     }
@@ -248,8 +260,7 @@ fun TariffsScreen(
                     pairOfTariffAndNextCharge = mySubscription,
                     onDismiss = onChangeShowCurrentTariffDetails,
                     onCancelSubscription = {
-                        // Здесь вызови API отключения подписки
-
+                        onCancelSubscription(mySubscription.third)
                         onChangeShowCurrentTariffDetails()
                     }
                 )
@@ -257,29 +268,26 @@ fun TariffsScreen(
         }
 
         // CHANGE TARIFF DIALOG
-        pendingTariff?.let { tariff ->
+        pendingTariff?.let { tariffToConfirm ->
             val mySubscription = subscriptions[selectedCategory]
+
             if (mySubscription != null) {
                 TariffChangeDialog(
                     oldTariff = mySubscription,
-                    newTariff = tariff,
-                    onDismiss = {
-                        pendingTariff = null
-                    },
+                    newTariff = tariffToConfirm,
+                    onDismiss = { onChangePendingTariff(null) },
                     onConfirm = {
-                        //onConfirmTariff(tariff.name)
-                        pendingTariff = null
+                        onSwitchTariff(tariffToConfirm.id, mySubscription.third)
+                        onChangePendingTariff(null)
                     }
                 )
             } else {
                 TariffSubscribeDialog(
-                    newTariff = tariff,
-                    onDismiss = {
-                        pendingTariff = null
-                    },
+                    newTariff = tariffToConfirm,
+                    onDismiss = { onChangePendingTariff(null) },
                     onConfirm = {
-                        //onConfirmTariff(tariff.name)
-                        pendingTariff = null
+                        onSubscribe(tariffToConfirm.id)
+                        onChangePendingTariff(null)
                     }
                 )
             }
@@ -293,7 +301,7 @@ fun TariffsScreen(
 
 @Composable
 private fun CurrentTariffCard(
-    pairOfTariffAndNextCharge: Pair<TariffDto, String>,
+    pairOfTariffAndNextCharge: Triple<TariffDto, String, Uuid>,
     onClick: () -> Unit
 ) {
     val tariff = TariffForm.from(pairOfTariffAndNextCharge.first)
@@ -341,7 +349,7 @@ private fun CurrentTariffCard(
                     )
 
                     Text(
-                        text = nextCharge,
+                        text = toRuDate(nextCharge),
                         color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
@@ -380,7 +388,7 @@ private fun CurrentTariffCard(
 
 @Composable
 private fun CurrentTariffDetailsDialog(
-    pairOfTariffAndNextCharge: Pair<TariffDto, String>,
+    pairOfTariffAndNextCharge: Triple<TariffDto, String, Uuid>,
     onDismiss: () -> Unit,
     onCancelSubscription: () -> Unit
 ) {
@@ -494,7 +502,7 @@ private fun CurrentTariffDetailsDialog(
             Spacer(Modifier.height(10.dp))
 
             Text(
-                text = "Следующее списание: $nextCharge",
+                text = "Следующее списание: ${toRuDate(nextCharge)}",
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -736,8 +744,14 @@ private fun TariffCard(
                 shape = RoundedCornerShape(13.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.White,
-                    contentColor = Color(0xFF171329)
-                )
+                    contentColor = Color(0xFF171329),
+                    // Красивый светло-серый из темы
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    // Темно-серый текст для контраста
+                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                ),
+                enabled = !isCurrent,
+
             ) {
                 Text(
                     text = if (isCurrent) "Подключён" else "Подключить",
@@ -755,7 +769,7 @@ private fun TariffCard(
 
 @Composable
 private fun TariffChangeDialog(
-    oldTariff: Pair<TariffDto, String>,
+    oldTariff: Triple<TariffDto, String, Uuid>,
     newTariff: TariffDto,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
@@ -959,7 +973,7 @@ private fun TariffChangeDialog(
             ) {
                 Column {
                     Text(
-                        text = "Следующее списание: $oldTariffNextCharge",
+                        text = "Следующее списание: ${toRuDate(oldTariffNextCharge)}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp
@@ -968,7 +982,7 @@ private fun TariffChangeDialog(
                     Spacer(Modifier.height(6.dp))
 
                     Text(
-                        text = "После подтверждения спишется ${newTariffDescription.price},00 ₽. Остаток прежнего периода не пересчитывается.",
+                        text = "После подтверждения спишется ${newTariffDescription.price} ₽. Остаток прежнего периода не пересчитывается.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Medium,
                         fontSize = 14.sp,

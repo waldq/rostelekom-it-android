@@ -40,6 +40,11 @@ data class CreateSubscriptionDto(
 )
 
 @Serializable
+data class SwitchTariffDto(
+    val tariffId: Uuid,
+)
+
+@Serializable
 data class SubscriptionDto(
     val id: Uuid,
     val userId: Uuid,

@@ -2,9 +2,7 @@ package dev.waldq.rostelekom.ui.home
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.os.Build
 import android.util.Log
-import androidx.annotation.RequiresApi
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.waldq.rostelekom.data.repository.ApiException
@@ -15,7 +13,7 @@ import dev.waldq.rostelekom.models.CreatePaymentDto
 import dev.waldq.rostelekom.models.PaymentStatus
 import dev.waldq.rostelekom.models.TransactionType
 import dev.waldq.rostelekom.notifications.getReminders
-import dev.waldq.rostelekom.ui.home.TransactionUi.Companion.toRuDate
+import dev.waldq.rostelekom.ui.components.toRuDate
 import dev.waldq.rostelekom.validation.allowInputPaymentAmount
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,7 +24,6 @@ import java.time.LocalTime
 import java.util.UUID
 import kotlin.uuid.Uuid
 
-@RequiresApi(Build.VERSION_CODES.O)
 class HomeViewModel(
     private val userRepository: UserApi,
     private val billingRepository: BillingApi,
@@ -50,12 +47,10 @@ class HomeViewModel(
 
     // TODO пока репозиториев для профиля и счёта нет, данные захардкожены.
     //  Потом здесь будут запросы /api/users/me, /api/billing/accounts/me и .../transactions
-    @RequiresApi(Build.VERSION_CODES.O)
     fun load() {
         viewModelScope.launch { refresh() }
     }
 
-    @RequiresApi(Build.VERSION_CODES.O)
     suspend fun refresh() {
         try {
             fillUiState()
@@ -65,7 +60,6 @@ class HomeViewModel(
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.O)
     private suspend fun fillUiState() {
         val user = userRepository.getProfile()
         val greeting = "Добрый день, ${user.firstName}"

@@ -101,7 +101,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun HomeRoute(onSessionExpired: () -> Unit) {
     val context = LocalContext.current

@@ -29,11 +29,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.waldq.rostelekom.di.AppContainer
 import dev.waldq.rostelekom.ui.theme.Green
 import dev.waldq.rostelekom.ui.theme.TransactionsCardColor
+
+
+@Composable
+fun HistoryRoute () {
+    val viewModel: HistoryViewModel = viewModel{ HistoryViewModel(
+        userRepository = AppContainer.userRepository,
+    ) }
+
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.load()
+    }
+
+
+    when (val state = uiState) {
+        is HistoryUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Loading()
+        }
+        is HistoryUiState.Content -> HistoryScreen(state, setVisible = viewModel::setVisible)
+        is HistoryUiState.NoAccounts -> Text(state.message)
+        is HistoryUiState.Error -> Text(state.message)   // TODO потом сделать нормальный экран
+    }
+}
 
 @Composable
 fun HistoryScreen(
@@ -214,23 +240,6 @@ fun HistoryScreen(
 
 
 
-@Composable
-fun HistoryRoute () {
-    val viewModel: HistoryViewModel = viewModel{ HistoryViewModel(
-        userRepository = AppContainer.userRepository,
-    ) }
-
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-    when (val state = uiState) {
-        is HistoryUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Loading()
-        }
-        is HistoryUiState.Content -> HistoryScreen(state, setVisible = viewModel::setVisible)
-        is HistoryUiState.NoAccounts -> Text(state.message)
-        is HistoryUiState.Error -> Text(state.message)   // TODO потом сделать нормальный экран
-    }
-}
 
 
 @Composable

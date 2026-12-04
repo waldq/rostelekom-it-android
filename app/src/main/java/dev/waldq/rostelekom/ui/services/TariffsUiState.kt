@@ -1,9 +1,8 @@
 package dev.waldq.rostelekom.ui.services
 
-import dev.waldq.rostelekom.models.PageDto
-import dev.waldq.rostelekom.models.SubscriptionDto
 import dev.waldq.rostelekom.models.TariffCategory
 import dev.waldq.rostelekom.models.TariffDto
+import kotlin.uuid.Uuid
 
 sealed class TariffsUiState {
     /**
@@ -14,7 +13,7 @@ sealed class TariffsUiState {
         val pendingTariff: TariffDto? = null,
         val selectedCategory: TariffCategory,
         val tariffsByCategory: Map<TariffCategory, List<TariffDto>>,
-        val subscriptionByCategory: Map<TariffCategory, Pair<TariffDto, String>>,
+        val subscriptionByCategory: Map<TariffCategory, Triple<TariffDto, String, Uuid>>,
     ) : TariffsUiState()
 
     /**

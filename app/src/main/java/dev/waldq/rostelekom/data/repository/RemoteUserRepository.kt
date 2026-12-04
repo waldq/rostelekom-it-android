@@ -18,7 +18,7 @@ class RemoteUserRepository(private val api: UserApi) : UserApi {
     override suspend fun getMyAccount(): AccountDto =
         safeApiCall { api.getMyAccount() }
 
-    override suspend fun getMyTransactions(): PageDto<TransactionDto> =
-        safeApiCall { api.getMyTransactions() }
+    override suspend fun getMyTransactions(page: Int, size: Int): PageDto<TransactionDto> =
+        safeApiCall { api.getMyTransactions(page, size) }
 
 }

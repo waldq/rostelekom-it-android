@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dev.waldq.rostelekom.data.repository.ApiException
 import dev.waldq.rostelekom.data.repository.UserApi
 import dev.waldq.rostelekom.models.TransactionType
-import dev.waldq.rostelekom.ui.history.TransactionUi.Companion.toRuDate
+import dev.waldq.rostelekom.ui.components.toRuDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -25,7 +25,7 @@ class HistoryViewModel (
     fun load() {
         viewModelScope.launch {
             try {
-                val transactions = userRepository.getMyTransactions() // транзакции для отображения
+                val transactions = userRepository.getMyTransactions(0, 20) // транзакции для отображения
                 _uiState.value = HistoryUiState.Content(
                     transactions = transactions.content.map {
                         TransactionUi(
@@ -36,7 +36,7 @@ class HistoryViewModel (
                             amount = it.amount.toPlainString(),
                             isIncome = it.type != TransactionType.CHARGE,
                         )
-                    }.take(10),
+                    },
                 )
             } catch (e: ApiException) {
                 if (e.statusCode == 404) {   // у нового юзера счёта ещё нет, это не ошибка
@@ -44,7 +44,7 @@ class HistoryViewModel (
                         HistoryUiState.NoAccounts(message = "Истории транзакций нет, создайте лицевой счёт")
                 } else {
                     _uiState.value =
-                        HistoryUiState.Error("Ошибка какая-то")
+                        HistoryUiState.Error("Ошибка какая-то + $e")
                 }
             }
         }
